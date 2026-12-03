@@ -3,15 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <title>Моя первая RPG</title>
-    <!-- Подключаем отдельный файл со стилями -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <!-- Наш игровой холст -->
-    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div class="game-container">
+        
+        <!-- Верхняя панель статуса: слева HP, справа Score -->
+        <div class="hud">
+            <div class="hp-bar-bg">
+                <div id="hp-fill" class="hp-bar-fill"></div>
+                <span id="hp-text" class="hp-text">HP: 100 / 100</span>
+            </div>
 
-    <!-- Подключаем главный файл игры как модуль (type="module") -->
+            <!-- Новый блок для отображения очков справа -->
+            <div class="score-box">
+                Score: <span id="score-text">0</span>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    </div>
+
     <script type="module" src="main.js"></script>
 
 </body>

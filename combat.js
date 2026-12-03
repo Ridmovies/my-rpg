@@ -7,44 +7,47 @@ export const attackBox = {
     color: '#f1c40f',
     activeTimer: 0,
     damage: 35,
-    hasHit: false
+    knockbackForce: 12,
+    hitEnemies: [] // Список врагов, которых уже задел текущий взмах
 };
 
 export function triggerAttack() {
     if (attackBox.activeTimer > 0) return;
 
     attackBox.activeTimer = 10;
-    attackBox.hasHit = false;
+    attackBox.hitEnemies = []; // Очищаем список попаданий для нового удара
 }
 
-export function updateAttack(player, enemy) {
+// Теперь функция принимает целый массив врагов (enemies)
+export function updateAttack(player, enemies) {
     if (attackBox.activeTimer <= 0) return;
 
     attackBox.activeTimer--;
 
-    // Находим центр героя
     const playerCenterX = player.x + player.size / 2;
     const playerCenterY = player.y + player.size / 2;
-
-    // Расстояние, на которое выдвигается кубик удара от центра героя
     const reach = (player.size + attackBox.size) / 2;
 
-    // Вычисляем центр кубика удара с учетом направления взгляда (включая диагонали)
     const attackCenterX = playerCenterX + player.dirX * reach;
     const attackCenterY = playerCenterY + player.dirY * reach;
 
-    // Переводим координаты центра в левый верхний угол квадрата (для отрисовки и коллизии)
     attackBox.x = attackCenterX - attackBox.size / 2;
     attackBox.y = attackCenterY - attackBox.size / 2;
 
-    // Проверяем попадание по врагу
-    if (enemy.isAlive && !attackBox.hasHit && checkCollision(attackBox, enemy)) {
-        enemy.hp -= attackBox.damage;
-        attackBox.hasHit = true;
+    // Проверяем столкновение кубика удара с каждым врагом из списка
+    for (const enemy of enemies) {
+        // Если враг жив, мы его еще не били этим взмахом и кубик удара его задел:
+        if (enemy.hp > 0 && !attackBox.hitEnemies.includes(enemy) && checkCollision(attackBox, enemy)) {
+            enemy.hp -= attackBox.damage;
+            attackBox.hitEnemies.push(enemy); // Запоминаем, что этому врагу урон уже нанесен
 
-        if (enemy.hp <= 0) {
-            enemy.hp = 0;
-            enemy.isAlive = false;
+            // Отбрасываем врага от удара
+            enemy.knockbackX = player.dirX * attackBox.knockbackForce;
+            enemy.knockbackY = player.dirY * attackBox.knockbackForce;
+
+            if (enemy.hp < 0) {
+                enemy.hp = 0;
+            }
         }
     }
 }

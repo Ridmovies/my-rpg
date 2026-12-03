@@ -7,18 +7,57 @@ export const player = {
     size: 40,
     color: '#d9381e',
     speed: 4,
-    // Вектор взгляда по осям X и Y:
-    // dirX: -1 (влево), 0 (прямо), 1 (вправо)
-    // dirY: -1 (вверх), 0 (прямо), 1 (вниз)
     dirX: 1,
-    dirY: 0
+    dirY: 0,
+    hp: 100,
+    maxHp: 100,
+    knockbackX: 0,
+    knockbackY: 0,
+    invulnTimer: 0,
+    score: 0             // Счетчик очков героя
 };
 
-export function updatePlayer(canvas, enemy) {
+export function resetPlayer() {
+    player.x = 380;
+    player.y = 280;
+    player.hp = player.maxHp;
+    player.knockbackX = 0;
+    player.knockbackY = 0;
+    player.invulnTimer = 0;
+    player.score = 0;    // Обнуляем очки при старте новой игры
+}
+
+
+// Теперь принимаем список enemies вместо одного enemy
+export function updatePlayer(canvas, enemies, obstacles) {
+    if (player.hp <= 0) return;
+
+    if (player.invulnTimer > 0) {
+        player.invulnTimer--;
+    }
+
+    // 1. Обработка отбрасывания героя
+    if (Math.abs(player.knockbackX) > 0.1 || Math.abs(player.knockbackY) > 0.1) {
+        const prevX = player.x;
+        const prevY = player.y;
+
+        player.x += player.knockbackX;
+        if (checkListCollision(player, obstacles)) player.x = prevX;
+
+        player.y += player.knockbackY;
+        if (checkListCollision(player, obstacles)) player.y = prevY;
+
+        clampPlayerToCanvas(canvas);
+
+        player.knockbackX *= 0.8;
+        player.knockbackY *= 0.8;
+        return;
+    }
+
+    // 2. Обычное движение от клавиш
     const prevX = player.x;
     const prevY = player.y;
 
-    // 1. Определяем, куда игрок хочет пойти прямо сейчас (по X и по Y)
     let moveX = 0;
     let moveY = 0;
 
@@ -27,26 +66,35 @@ export function updatePlayer(canvas, enemy) {
     if (keys.KeyW || keys.ArrowUp) moveY = -1;
     if (keys.KeyS || keys.ArrowDown) moveY = 1;
 
-    // 2. Если игрок нажал хотя бы одну клавишу движения — обновляем направление взгляда
-    // (а если отпустил все клавиши — герой продолжает смотреть туда, куда шел последним)
     if (moveX !== 0 || moveY !== 0) {
         player.dirX = moveX;
         player.dirY = moveY;
     }
 
-    // 3. Двигаемся по горизонтали и проверяем столкновение с врагом
+    // Шаг по X (проверяем столкновение со всеми врагами и колоннами)
     player.x += moveX * player.speed;
-    if (enemy.isAlive && checkCollision(player, enemy)) {
+    if (checkListCollision(player, enemies) || checkListCollision(player, obstacles)) {
         player.x = prevX;
     }
 
-    // 4. Двигаемся по вертикали и проверяем столкновение с врагом
+    // Шаг по Y
     player.y += moveY * player.speed;
-    if (enemy.isAlive && checkCollision(player, enemy)) {
+    if (checkListCollision(player, enemies) || checkListCollision(player, obstacles)) {
         player.y = prevY;
     }
 
-    // 5. Не даем выйти за рамки поля
+    clampPlayerToCanvas(canvas);
+}
+
+// Универсальная проверка столкновения героя с любым списком объектов (врагами или колоннами)
+function checkListCollision(playerObj, list) {
+    for (const item of list) {
+        if (checkCollision(playerObj, item)) return true;
+    }
+    return false;
+}
+
+function clampPlayerToCanvas(canvas) {
     if (player.x < 0) player.x = 0;
     if (player.y < 0) player.y = 0;
     if (player.x + player.size > canvas.width) player.x = canvas.width - player.size;
@@ -54,16 +102,19 @@ export function updatePlayer(canvas, enemy) {
 }
 
 export function drawPlayer(ctx) {
-    ctx.fillStyle = player.color;
+    if (player.hp <= 0) return;
+
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) {
+        ctx.fillStyle = '#ffffff';
+    } else {
+        ctx.fillStyle = player.color;
+    }
     ctx.fillRect(player.x, player.y, player.size, player.size);
 
-    // Рисуем белую точку-индикатор взгляда во всех 8 направлениях (включая углы!)
     ctx.fillStyle = '#ffffff';
     const eyeSize = 6;
-    // Вычисляем центр героя
     const centerX = player.x + (player.size - eyeSize) / 2;
     const centerY = player.y + (player.size - eyeSize) / 2;
-    // Сдвигаем точку от центра на 13 пикселей в сторону взгляда (dirX и dirY)
     const eyeX = centerX + player.dirX * 13;
     const eyeY = centerY + player.dirY * 13;
 

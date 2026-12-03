@@ -1,4 +1,3 @@
-/* Делаем фон всей страницы почти черным и ставим поле по центру */
 body {
     background-color: #111111;
     margin: 0;
@@ -6,9 +5,58 @@ body {
     justify-content: center;
     align-items: center;
     height: 100vh;
+    font-family: sans-serif;
 }
 
-/* Настраиваем внешний вид самого игрового холста */
+.game-container {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Растягиваем верхнюю панель на всю ширину поля (800px) и разводим элементы по краям */
+.hud {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.hp-bar-bg {
+    position: relative;
+    width: 220px;
+    height: 24px;
+    background-color: #333333;
+    border: 2px solid #ffffff;
+    box-sizing: border-box;
+}
+
+.hp-bar-fill {
+    width: 100%;
+    height: 100%;
+    background-color: #e74c3c;
+    transition: width 0.1s ease;
+}
+
+.hp-text {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px #000000;
+}
+
+/* Оформление счетчика очков справа */
+.score-box {
+    color: #f1c40f; /* Золотистый цвет текста */
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
 canvas {
     background-color: #222222;
     border: 2px solid #444444;
