@@ -1,0 +1,15 @@
+/* Делаем фон всей страницы почти черным и ставим поле по центру */
+body {
+    background-color: #111111;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* Настраиваем внешний вид самого игрового холста */
+canvas {
+    background-color: #222222;
+    border: 2px solid #444444;
+}
