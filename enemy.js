@@ -1,79 +1,74 @@
 import { checkCollision } from './collision.js';
+import { createFastEnemy } from './enemies/fastEnemy.js';
+import { createTankEnemy } from './enemies/tankEnemy.js';
+import { createBomberEnemy } from './enemies/bomberEnemy.js';
 
-// Теперь здесь хранится список (массив) всех активных врагов на арене
 export const enemies = [];
 
-// Таймер появления нового врага (60 кадров = 1 секунда, значит 600 кадров = 10 секунд)
 let spawnTimer = 0;
-const SPAWN_INTERVAL = 600;
+// 👇 ВОТ ЭТА ЦИФРА: 60 кадров = 1 секунда (180 = 3 секунды, 600 = 10 секунд)
+const SPAWN_INTERVAL = 180;
 
-// Функция создания одного нового врага в свободном месте
 export function spawnEnemy(canvas, player, obstacles) {
-    const newEnemy = {
-        x: 550,
-        y: 280,
-        size: 40,
-        color: '#8e44ad',
-        hp: 100,
-        maxHp: 100,
-        speed: 2,
-        aggroRange: 450,
-        knockbackX: 0,
-        knockbackY: 0,
-        damage: 15,
-        reward: 10       // Сколько очков дают за победу над этим мобом
-    };
+    const roll = Math.random();
+    let newEnemy;
 
-    // Ищем свободную точку на поле (чтобы не заспавниться в игроке, колонне или другом враге)
+    if (roll < 0.5) {
+        newEnemy = createFastEnemy(0, 0);
+    } else if (roll < 0.75) {
+        newEnemy = createTankEnemy(0, 0);
+    } else {
+        newEnemy = createBomberEnemy(0, 0);
+    }
+
     let validPosition = false;
-    let attempts = 0; // Защита от бесконечного цикла, если вся арена заполнена
+    let attempts = 0;
 
-    while (!validPosition && attempts < 50) {
+    while (!validPosition && attempts < 60) {
         attempts++;
         newEnemy.x = Math.floor(Math.random() * (canvas.width - newEnemy.size));
         newEnemy.y = Math.floor(Math.random() * (canvas.height - newEnemy.size));
 
-        // Проверяем героя и колонны
+        const distToPlayer = Math.hypot(player.x - newEnemy.x, player.y - newEnemy.y);
+        const tooCloseToPlayer = distToPlayer < 180;
+
         const hitPlayer = checkCollision(newEnemy, player);
         const hitObstacle = checkObstacleCollision(newEnemy, obstacles);
-        const hitOtherEnemy = checkOtherEnemiesCollision(newEnemy, enemies);
+        // Проверяем, не столкнулся ли при спавне с кем-то из врагов
+        const hitOtherEnemy = getCollidedEnemy(newEnemy, enemies) !== null;
 
-        if (!hitPlayer && !hitObstacle && !hitOtherEnemy) {
+        if (!tooCloseToPlayer && !hitPlayer && !hitObstacle && !hitOtherEnemy) {
             validPosition = true;
         }
     }
 
-    // Добавляем нового врага в общий список
     enemies.push(newEnemy);
 }
 
-// Сброс всех врагов при старте или рестарте (на клавишу R)
 export function resetEnemies(canvas, player, obstacles) {
-    enemies.length = 0; // Полностью очищаем список врагов
-    spawnTimer = 0;     // Сбрасываем таймер
-    // Сразу спавним первого врага, чтобы не ждать 10 секунд в начале игры
-    spawnEnemy(canvas, player, obstacles);
+    enemies.length = 0;
+    spawnTimer = 0;
+    enemies.push(createFastEnemy(550, 280));
 }
 
-// Обновление всех врагов и таймера спавна (вызывается каждый кадр)
 export function updateEnemies(canvas, player, obstacles) {
     if (player.hp <= 0) return;
 
-    // 1. ТАЙМЕР ПОЯВЛЕНИЯ НОВОГО ВРАГА КАЖДЫЕ 10 СЕКУНД
+    // Таймер появления нового врага
     spawnTimer++;
     if (spawnTimer >= SPAWN_INTERVAL) {
         spawnEnemy(canvas, player, obstacles);
-        spawnTimer = 0; // Обнуляем таймер для следующих 10 секунд
+        spawnTimer = 0;
     }
 
-    // 2. ОБНОВЛЯЕМ КАЖДОГО ВРАГА ИЗ СПИСКА
-    // Идем с конца списка (i--), чтобы можно было безопасно удалить побежденного врага
     for (let i = enemies.length - 1; i >= 0; i--) {
         const enemy = enemies[i];
+        // На случай, если этот враг уже был взорван другим подрывником в этом же кадре
+        if (!enemy) continue;
 
-        // Если здоровье врага упало до 0 — начисляем очки и удаляем его из списка
+        // Если врага убил игрок — начисляем очки и удаляем
         if (enemy.hp <= 0) {
-            player.score += enemy.reward; // Прибавляем очки герою!
+            player.score += enemy.reward;
             enemies.splice(i, 1);
             continue;
         }
@@ -111,14 +106,21 @@ export function updateEnemies(canvas, player, obstacles) {
             const prevX = enemy.x;
             const prevY = enemy.y;
             let hitPlayer = false;
+            let collidedEnemy = null; // Сюда запишем другого врага, если столкнулись с ним
 
-            // Шаг по X (проверяем игрока, колонны и других врагов)
+            // Шаг по X
             enemy.x += dirX * enemy.speed;
             if (checkCollision(enemy, player)) {
                 enemy.x = prevX;
                 hitPlayer = true;
-            } else if (checkObstacleCollision(enemy, obstacles) || checkOtherEnemiesCollision(enemy, enemies)) {
+            } else if (checkObstacleCollision(enemy, obstacles)) {
                 enemy.x = prevX;
+            } else {
+                const other = getCollidedEnemy(enemy, enemies);
+                if (other) {
+                    enemy.x = prevX;
+                    collidedEnemy = other;
+                }
             }
 
             // Шаг по Y
@@ -126,21 +128,56 @@ export function updateEnemies(canvas, player, obstacles) {
             if (checkCollision(enemy, player)) {
                 enemy.y = prevY;
                 hitPlayer = true;
-            } else if (checkObstacleCollision(enemy, obstacles) || checkOtherEnemiesCollision(enemy, enemies)) {
+            } else if (checkObstacleCollision(enemy, obstacles)) {
                 enemy.y = prevY;
+            } else {
+                const other = getCollidedEnemy(enemy, enemies);
+                if (other) {
+                    enemy.y = prevY;
+                    collidedEnemy = other;
+                }
             }
 
-            // Нанесение урона герою при столкновении
-            if (hitPlayer && player.invulnTimer === 0) {
-                player.hp -= enemy.damage;
-                if (player.hp < 0) player.hp = 0;
+            // 1. ЕСЛИ СТОЛКНУЛИСЬ С ДРУГИМ ВРАГОМ (взрыв подрывника о других мобов!)
+            if (collidedEnemy) {
+                // Если текущий враг — подрывник, ИЛИ тот, в кого врезались — подрывник:
+                if (enemy.type === 'bomber' || collidedEnemy.type === 'bomber') {
+                    // Находим точный индекс второго врага в списке
+                    const otherIndex = enemies.indexOf(collidedEnemy);
+                    
+                    // Удаляем обоих (сначала того, у кого индекс больше, чтобы не сбить нумерацию!)
+                    if (otherIndex > i) {
+                        enemies.splice(otherIndex, 1);
+                        enemies.splice(i, 1);
+                    } else if (otherIndex !== -1) {
+                        enemies.splice(i, 1);
+                        enemies.splice(otherIndex, 1);
+                        i--; // Корректируем счетчик цикла после удаления двух элементов
+                    }
+                    continue; // Переходим к следующему врагу
+                }
+            }
 
-                player.invulnTimer = 30;
-                player.knockbackX = dirX * 12;
-                player.knockbackY = dirY * 12;
+            // 2. ЕСЛИ ВРАГ ДОШЕЛ ДО ИГРОКА:
+            if (hitPlayer) {
+                if (enemy.type === 'bomber') {
+                    player.hp = 0;          // Мгновенная гибель игрока (100% урон)
+                    enemies.splice(i, 1);   // Подрывник исчезает
+                    continue;
+                }
 
-                enemy.knockbackX = -dirX * 6;
-                enemy.knockbackY = -dirY * 6;
+                if (player.invulnTimer === 0) {
+                    player.hp -= enemy.damage;
+                    if (player.hp < 0) player.hp = 0;
+
+                    player.invulnTimer = 30;
+                    player.knockbackX = dirX * 12;
+                    player.knockbackY = dirY * 12;
+
+                    const resist = enemy.knockbackResist || 1;
+                    enemy.knockbackX = -dirX * 6 * resist;
+                    enemy.knockbackY = -dirY * 6 * resist;
+                }
             }
         }
     }
@@ -153,22 +190,31 @@ function checkObstacleCollision(enemyObj, obstacles) {
     return false;
 }
 
-// Проверяем, не сталкивается ли враг с другими врагами из списка
-function checkOtherEnemiesCollision(currentEnemy, allEnemies) {
+// Возвращает объект другого врага, с которым произошло столкновение (или null, если никого не задели)
+function getCollidedEnemy(currentEnemy, allEnemies) {
     for (const other of allEnemies) {
-        // Не проверяем врага самого с собой!
         if (other !== currentEnemy && checkCollision(currentEnemy, other)) {
-            return true;
+            return other;
         }
     }
-    return false;
+    return null;
 }
 
-// Рисуем всех живых врагов из списка
 export function drawEnemies(ctx) {
     for (const enemy of enemies) {
         ctx.fillStyle = enemy.color;
         ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+
+        if (enemy.type === 'tank') {
+            ctx.strokeStyle = '#1a5276';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(enemy.x, enemy.y, enemy.size, enemy.size);
+        }
+
+        if (enemy.type === 'bomber') {
+            ctx.fillStyle = Math.floor(Date.now() / 150) % 2 === 0 ? '#ff0000' : '#ffff00';
+            ctx.fillRect(enemy.x + 9, enemy.y + 9, 12, 12);
+        }
 
         ctx.fillStyle = '#550000';
         ctx.fillRect(enemy.x, enemy.y - 10, enemy.size, 6);

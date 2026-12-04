@@ -8,17 +8,16 @@ export const attackBox = {
     activeTimer: 0,
     damage: 35,
     knockbackForce: 12,
-    hitEnemies: [] // Список врагов, которых уже задел текущий взмах
+    hitEnemies: []
 };
 
 export function triggerAttack() {
     if (attackBox.activeTimer > 0) return;
 
     attackBox.activeTimer = 10;
-    attackBox.hitEnemies = []; // Очищаем список попаданий для нового удара
+    attackBox.hitEnemies = [];
 }
 
-// Теперь функция принимает целый массив врагов (enemies)
 export function updateAttack(player, enemies) {
     if (attackBox.activeTimer <= 0) return;
 
@@ -34,16 +33,15 @@ export function updateAttack(player, enemies) {
     attackBox.x = attackCenterX - attackBox.size / 2;
     attackBox.y = attackCenterY - attackBox.size / 2;
 
-    // Проверяем столкновение кубика удара с каждым врагом из списка
     for (const enemy of enemies) {
-        // Если враг жив, мы его еще не били этим взмахом и кубик удара его задел:
         if (enemy.hp > 0 && !attackBox.hitEnemies.includes(enemy) && checkCollision(attackBox, enemy)) {
             enemy.hp -= attackBox.damage;
-            attackBox.hitEnemies.push(enemy); // Запоминаем, что этому врагу урон уже нанесен
+            attackBox.hitEnemies.push(enemy);
 
-            // Отбрасываем врага от удара
-            enemy.knockbackX = player.dirX * attackBox.knockbackForce;
-            enemy.knockbackY = player.dirY * attackBox.knockbackForce;
+            // Учитываем тяжесть врага (knockbackResist)
+            const resist = enemy.knockbackResist || 1;
+            enemy.knockbackX = player.dirX * attackBox.knockbackForce * resist;
+            enemy.knockbackY = player.dirY * attackBox.knockbackForce * resist;
 
             if (enemy.hp < 0) {
                 enemy.hp = 0;
