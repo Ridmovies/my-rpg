@@ -7,7 +7,7 @@ export const keys = {
     KeyA: false,
     KeyS: false,
     KeyD: false,
-    KeyR: false // Клавиша для перезапуска игры после поражения
+    KeyR: false
 };
 
 export let isAttackPressed = false;
@@ -17,6 +17,9 @@ export function resetAttackPress() {
 }
 
 window.addEventListener('keydown', (event) => {
+    // Если игрок сейчас печатает ник в поле ввода — не реагируем на игровые кнопки (R, WASD, Пробел)!
+    if (event.target.tagName === 'INPUT') return;
+
     if (event.code in keys) {
         keys[event.code] = true;
     }
@@ -34,6 +37,9 @@ window.addEventListener('keyup', (event) => {
 });
 
 window.addEventListener('mousedown', (event) => {
+    // Если кликнули по кнопке или полю ввода в меню — не запускаем удар мечом
+    if (event.target.tagName === 'BUTTON' || event.target.tagName === 'INPUT') return;
+
     if (event.button === 0) {
         isAttackPressed = true;
     }

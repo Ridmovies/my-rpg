@@ -9,20 +9,47 @@
 
     <div class="game-container">
         
-        <!-- Верхняя панель статуса: слева HP, справа Score -->
+        <!-- Верхняя панель статуса -->
         <div class="hud">
             <div class="hp-bar-bg">
                 <div id="hp-fill" class="hp-bar-fill"></div>
                 <span id="hp-text" class="hp-text">HP: 100 / 100</span>
             </div>
 
-            <!-- Новый блок для отображения очков справа -->
             <div class="score-box">
                 Score: <span id="score-text">0</span>
             </div>
         </div>
 
-        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <!-- Обертка для игрового поля и окна поражения -->
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+            <!-- Окно поражения и таблицы рекордов (по умолчанию скрыто) -->
+            <div id="game-over-screen" class="game-over-overlay hidden">
+                <h2 class="game-over-title">ВЫ ПОГИБЛИ</h2>
+                <p class="final-score">Итоговый счет: <span id="final-score-text">0</span></p>
+
+                <!-- Форма ввода ника -->
+                <div id="save-score-form" class="save-form">
+                    <input type="text" id="nickname-input" placeholder="Введите ваш ник" maxlength="15">
+                    <button id="save-score-btn">Сохранить</button>
+                </div>
+
+                <!-- Таблица Топ-5 рекордов -->
+                <div class="leaderboard-box">
+                    <h3>🏆 Топ-5 рекордов</h3>
+                    <ol id="leaderboard-list"></ol>
+                </div>
+
+                <button id="restart-btn" class="restart-btn">Играть заново (R)</button>
+            </div>
+        </div>
+
+        <!-- Нижняя панель с версией игры -->
+        <div class="version-bar">
+            v0.2
+        </div>
 
     </div>
 

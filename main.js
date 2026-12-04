@@ -1,24 +1,32 @@
 import { player, updatePlayer, drawPlayer, resetPlayer } from './player.js';
-// Импортируем массив врагов и функции работы со списком
 import { enemies, updateEnemies, drawEnemies, resetEnemies } from './enemy.js';
 import { keys, isAttackPressed, resetAttackPress } from './input.js';
 import { triggerAttack, updateAttack, drawAttack } from './combat.js';
 import { obstacles, drawObstacles } from './obstacles.js';
-import { drawUI } from './ui.js';
+import { drawUI, hideGameOver, onRestartClick } from './ui.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// Создаем первого врага при самом запуске игры
+// Общая функция полного перезапуска игры
+function restartGame() {
+    resetPlayer();
+    resetEnemies(canvas, player, obstacles);
+    hideGameOver();
+}
+
+// Подключаем перезапуск к кнопке на экране поражения
+onRestartClick(restartGame);
+
+// Первый запуск
 resetEnemies(canvas, player, obstacles);
 
 function gameLoop() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Если герой погиб и нажата R — сбрасываем игрока и список врагов
+    // Перезапуск по клавише R после поражения
     if (player.hp <= 0 && keys.KeyR) {
-        resetPlayer();
-        resetEnemies(canvas, player, obstacles);
+        restartGame();
     }
 
     if (isAttackPressed && player.hp > 0) {

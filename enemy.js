@@ -6,8 +6,11 @@ import { createBomberEnemy } from './enemies/bomberEnemy.js';
 export const enemies = [];
 
 let spawnTimer = 0;
-// 👇 ВОТ ЭТА ЦИФРА: 60 кадров = 1 секунда (180 = 3 секунды, 600 = 10 секунд)
-const SPAWN_INTERVAL = 180;
+const SPAWN_INTERVAL = 180; // Скорость спавна врагов (180 = 3 сек, 600 = 10 сек)
+
+// Новый таймер для пассивного начисления очков каждую секунду (60 кадров = 1 секунда)
+let scoreTickTimer = 0;
+const SCORE_TICK_INTERVAL = 60;
 
 export function spawnEnemy(canvas, player, obstacles) {
     const roll = Math.random();
@@ -34,7 +37,6 @@ export function spawnEnemy(canvas, player, obstacles) {
 
         const hitPlayer = checkCollision(newEnemy, player);
         const hitObstacle = checkObstacleCollision(newEnemy, obstacles);
-        // Проверяем, не столкнулся ли при спавне с кем-то из врагов
         const hitOtherEnemy = getCollidedEnemy(newEnemy, enemies) !== null;
 
         if (!tooCloseToPlayer && !hitPlayer && !hitObstacle && !hitOtherEnemy) {
@@ -48,32 +50,42 @@ export function spawnEnemy(canvas, player, obstacles) {
 export function resetEnemies(canvas, player, obstacles) {
     enemies.length = 0;
     spawnTimer = 0;
+    scoreTickTimer = 0; // Сбрасываем таймер очков при рестарте игры
     enemies.push(createFastEnemy(550, 280));
 }
 
 export function updateEnemies(canvas, player, obstacles) {
+    // Если герой погиб — очки больше не капают
     if (player.hp <= 0) return;
 
-    // Таймер появления нового врага
+    // 1. ПАССИВНЫЕ ОЧКИ ЗА ВЫЖИВАНИЕ: +1 очко в секунду за каждого живого врага на арене
+    scoreTickTimer++;
+    if (scoreTickTimer >= SCORE_TICK_INTERVAL) {
+        // enemies.length — это точное количество живых врагов прямо сейчас
+        if (enemies.length > 0) {
+            player.score += enemies.length;
+        }
+        scoreTickTimer = 0; // Обнуляем таймер для следующей секунды
+    }
+
+    // 2. ТАЙМЕР ПОЯВЛЕНИЯ НОВОГО ВРАГА
     spawnTimer++;
     if (spawnTimer >= SPAWN_INTERVAL) {
         spawnEnemy(canvas, player, obstacles);
         spawnTimer = 0;
     }
 
+    // 3. ОБНОВЛЕНИЕ ВСЕХ ВРАГОВ (дальше весь код остается без изменений)
     for (let i = enemies.length - 1; i >= 0; i--) {
         const enemy = enemies[i];
-        // На случай, если этот враг уже был взорван другим подрывником в этом же кадре
         if (!enemy) continue;
 
-        // Если врага убил игрок — начисляем очки и удаляем
         if (enemy.hp <= 0) {
             player.score += enemy.reward;
             enemies.splice(i, 1);
             continue;
         }
 
-        // Обработка отбрасывания (knockback)
         if (Math.abs(enemy.knockbackX) > 0.1 || Math.abs(enemy.knockbackY) > 0.1) {
             const prevX = enemy.x;
             const prevY = enemy.y;
@@ -94,7 +106,6 @@ export function updateEnemies(canvas, player, obstacles) {
             continue;
         }
 
-        // Преследование героя
         const dx = player.x - enemy.x;
         const dy = player.y - enemy.y;
         const distance = Math.hypot(dx, dy);
@@ -106,9 +117,8 @@ export function updateEnemies(canvas, player, obstacles) {
             const prevX = enemy.x;
             const prevY = enemy.y;
             let hitPlayer = false;
-            let collidedEnemy = null; // Сюда запишем другого врага, если столкнулись с ним
+            let collidedEnemy = null;
 
-            // Шаг по X
             enemy.x += dirX * enemy.speed;
             if (checkCollision(enemy, player)) {
                 enemy.x = prevX;
@@ -123,7 +133,6 @@ export function updateEnemies(canvas, player, obstacles) {
                 }
             }
 
-            // Шаг по Y
             enemy.y += dirY * enemy.speed;
             if (checkCollision(enemy, player)) {
                 enemy.y = prevY;
@@ -138,31 +147,25 @@ export function updateEnemies(canvas, player, obstacles) {
                 }
             }
 
-            // 1. ЕСЛИ СТОЛКНУЛИСЬ С ДРУГИМ ВРАГОМ (взрыв подрывника о других мобов!)
             if (collidedEnemy) {
-                // Если текущий враг — подрывник, ИЛИ тот, в кого врезались — подрывник:
                 if (enemy.type === 'bomber' || collidedEnemy.type === 'bomber') {
-                    // Находим точный индекс второго врага в списке
                     const otherIndex = enemies.indexOf(collidedEnemy);
-                    
-                    // Удаляем обоих (сначала того, у кого индекс больше, чтобы не сбить нумерацию!)
                     if (otherIndex > i) {
                         enemies.splice(otherIndex, 1);
                         enemies.splice(i, 1);
                     } else if (otherIndex !== -1) {
                         enemies.splice(i, 1);
                         enemies.splice(otherIndex, 1);
-                        i--; // Корректируем счетчик цикла после удаления двух элементов
+                        i--;
                     }
-                    continue; // Переходим к следующему врагу
+                    continue;
                 }
             }
 
-            // 2. ЕСЛИ ВРАГ ДОШЕЛ ДО ИГРОКА:
             if (hitPlayer) {
                 if (enemy.type === 'bomber') {
-                    player.hp = 0;          // Мгновенная гибель игрока (100% урон)
-                    enemies.splice(i, 1);   // Подрывник исчезает
+                    player.hp = 0;
+                    enemies.splice(i, 1);
                     continue;
                 }
 
@@ -190,7 +193,6 @@ function checkObstacleCollision(enemyObj, obstacles) {
     return false;
 }
 
-// Возвращает объект другого врага, с которым произошло столкновение (или null, если никого не задели)
 function getCollidedEnemy(currentEnemy, allEnemies) {
     for (const other of allEnemies) {
         if (other !== currentEnemy && checkCollision(currentEnemy, other)) {
